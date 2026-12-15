@@ -13,6 +13,32 @@ their own seat.
 
 The website starts with **no data at all**: no sample students, colleges or logins.
 
+## Run it on your PC (Windows, step by step)
+
+1. Install **Node.js 20 or newer** (LTS) from <https://nodejs.org> and restart your PC.
+2. Get the code. Either:
+   - **No GitHub account:** on the GitHub page click the green **Code** button →
+     **Download ZIP**, then unzip it. Or:
+   - **With git:** `git clone https://github.com/keerthika231901024/exam-seat-allocation.git`
+3. Open the project folder (the one that contains this README), click the address bar, type
+   `powershell` and press Enter. Then run these commands one at a time:
+   ```powershell
+   npm run setup
+   npm run create-admin -- --email admin@examcell.local --name "Administrator"
+   npm run dev
+   ```
+   - `setup` installs everything and creates an empty database. It takes a few minutes the
+     first time.
+   - `create-admin` asks you to type the admin password twice. Choose your own.
+4. Open **http://localhost:5173** in the browser and log in as admin with that email and
+   password.
+5. Keep the PowerShell window open while using the site. Press `Ctrl + C` to stop it, and
+   run `npm run dev` again next time.
+
+Optional: to let other devices on the same Wi-Fi use it, run `npm run share` instead of
+`npm run dev`, then open `http://<this-PC's-IP>:4000` on the other device. `ipconfig` shows
+the IP address.
+
 ```
 ├── frontend/            React app (src/, public/, vite.config.js)
 │   └── src/api/client.js   fetch wrapper (cookies + CSRF header)

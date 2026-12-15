@@ -2,7 +2,7 @@
   "name": "exam-seat-allocation-system",
   "version": "2.0.0",
   "private": true,
-  "description": "College examination seat allocation system \u00e2\u20ac\u201c React frontend, Node/Express API, SQLite database",
+  "description": "College examination seat allocation system - React frontend, Node/Express API, SQLite database",
   "scripts": {
     "setup": "npm --prefix backend install && npm --prefix frontend install && npm --prefix backend run migrate",
     "dev": "node scripts/dev.js",
