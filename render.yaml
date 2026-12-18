@@ -1,0 +1,27 @@
+# Render Blueprint: deploys the whole website (React frontend + Express API + SQLite)
+# as one free web service. https://render.com/docs/blueprint-spec
+#
+# Free plan note: the service sleeps after ~15 minutes without visitors and its disk is
+# reset, so data entered on the website does not survive a restart. The administrator
+# login is re-created from ADMIN_EMAIL / ADMIN_PASSWORD on every start.
+services:
+  - type: web
+    name: exam-seat-allocation
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: npm --prefix backend ci --omit=dev && npm --prefix frontend ci --include=dev && npm --prefix frontend run build
+    startCommand: bash deploy/render-start.sh
+    healthCheckPath: /api/auth/me
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      # Asked for when you create the service; kept private in Render, never in GitHub.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
