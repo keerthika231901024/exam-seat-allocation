@@ -2,8 +2,10 @@
 # as one free web service. https://render.com/docs/blueprint-spec
 #
 # Free plan note: the service sleeps after ~15 minutes without visitors and its disk is
-# reset, so data entered on the website does not survive a restart. The administrator
-# login is re-created from ADMIN_EMAIL / ADMIN_PASSWORD on every start.
+# reset on every restart. To keep the data, the server saves a copy of the database to a
+# PRIVATE GitHub repository (BACKUP_GITHUB_REPO / BACKUP_GITHUB_TOKEN) a few seconds after
+# every change and loads it back on start. The administrator login is re-created from
+# ADMIN_EMAIL / ADMIN_PASSWORD on every start.
 services:
   - type: web
     name: exam-seat-allocation
@@ -24,4 +26,10 @@ services:
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
+        sync: false
+      # Database backup: a private repository such as "your-name/exam-seat-data" and a
+      # fine-grained token with "Contents: Read and write" on that repository only.
+      - key: BACKUP_GITHUB_REPO
+        sync: false
+      - key: BACKUP_GITHUB_TOKEN
         sync: false

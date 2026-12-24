@@ -11,6 +11,7 @@ import recordRoutes from './routes/records.js';
 import allocationRoutes from './routes/allocation.js';
 import studentRoutes from './routes/student.js';
 import adminRoutes from './routes/admin.js';
+import { backupAfterWrites } from './db/backup.js';
 
 export function createApp() {
   const app = express();
@@ -46,6 +47,7 @@ export function createApp() {
     res.setHeader('Cache-Control', 'no-store'); // personal data must not be cached
     next();
   });
+  api.use(backupAfterWrites);
   api.use(express.json({ limit: '15mb' }));
   api.use(issueCsrfCookie);
   api.use(verifyCsrf);
