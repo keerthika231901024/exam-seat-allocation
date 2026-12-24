@@ -120,6 +120,7 @@ export function AppProvider({ children }) {
   const saveStudent = (s) => (s.id ? mutate('PUT', `/students/${encodeURIComponent(s.id)}`, s) : mutate('POST', '/students', s));
   const deleteStudent = (id) => mutate('DELETE', `/students/${encodeURIComponent(id)}`);
   const importStudents = (rows) => mutate('POST', '/students/import', { rows });
+  const importFaculty = (rows) => mutate('POST', '/faculty/import', { rows });
 
   // ---------- exams ----------
   const saveExam = async (exam) => {
@@ -162,6 +163,7 @@ export function AppProvider({ children }) {
       saveStudent,
       deleteStudent,
       importStudents,
+      importFaculty,
       saveExam,
       deleteExam,
       setActiveExam,

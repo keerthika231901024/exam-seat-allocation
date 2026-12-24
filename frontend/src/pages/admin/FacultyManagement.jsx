@@ -1,14 +1,17 @@
-import { useMemo, useState } from 'react';
-import { FiPlus, FiEdit2, FiTrash2, FiSearch, FiSave } from 'react-icons/fi';
+import { useMemo, useRef, useState } from 'react';
+import { FiPlus, FiEdit2, FiTrash2, FiSearch, FiSave, FiUpload, FiDownload } from 'react-icons/fi';
 import { FaChalkboardTeacher } from 'react-icons/fa';
 import { useApp } from '../../store/AppContext.jsx';
-import { Card, ConfirmDialog, Field, Modal, PageHeader } from '../../components/UI.jsx';
+import { Alert, Card, ConfirmDialog, Field, Modal, PageHeader } from '../../components/UI.jsx';
+import { downloadFacultyTemplate, parseFacultyFile } from '../../utils/exporters.js';
 import { AccountStatus, CredentialsDialog, LoginPasswordField, passwordProblem } from '../../components/LoginAccess.jsx';
 
 const EMPTY = { name: '', facultyId: '', department: '', email: '', assignedClass: '', assignedSection: '', password: '' };
 
 export default function FacultyManagement() {
-  const { data, saveFaculty, deleteFaculty, toast } = useApp();
+  const { data, saveFaculty, deleteFaculty, importFaculty, toast } = useApp();
+  const fileRef = useRef(null);
+  const [importResult, setImportResult] = useState(null);
   const [q, setQ] = useState('');
   const [form, setForm] = useState(null);
   const [errors, setErrors] = useState({});
@@ -50,6 +53,25 @@ export default function FacultyManagement() {
     setForm(null);
   };
 
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/\.(csv|xlsx|xls)$/i.test(file.name)) return toast('Please choose a .csv, .xlsx or .xls file.', 'error');
+    try {
+      const parsed = await parseFacultyFile(file);
+      if (!parsed.length) return toast('The file contains no rows.', 'error');
+      setBusy(true);
+      const res = await importFaculty(parsed);
+      setBusy(false);
+      if (!res.ok) return toast(res.error, 'error');
+      setImportResult({ file: file.name, total: parsed.length, added: res.added, skipped: res.skipped });
+    } catch {
+      setBusy(false);
+      toast('Could not read the file. Check that it is a valid CSV or Excel file.', 'error');
+    }
+  };
+
   return (
     <>
       <PageHeader
@@ -57,9 +79,18 @@ export default function FacultyManagement() {
         title="Faculty Management"
         subtitle="Add faculty members who can sign in to the faculty portal and assign their classes."
         actions={
-          <button type="button" className="btn btn-primary" onClick={() => { setErrors({}); setForm(EMPTY); }}>
-            <FiPlus /> Add Faculty
-          </button>
+          <>
+            <button type="button" className="btn btn-light" onClick={downloadFacultyTemplate}>
+              <FiDownload /> Template
+            </button>
+            <button type="button" className="btn btn-green" onClick={() => fileRef.current?.click()} disabled={busy}>
+              <FiUpload /> Upload Excel / CSV
+            </button>
+            <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" hidden onChange={onFile} />
+            <button type="button" className="btn btn-primary" onClick={() => { setErrors({}); setForm(EMPTY); }}>
+              <FiPlus /> Add Faculty
+            </button>
+          </>
         }
       />
       <Card
@@ -166,6 +197,44 @@ export default function FacultyManagement() {
             </Field>
             <LoginPasswordField value={form.password || ''} onChange={(v) => setForm((f) => ({ ...f, password: v }))} error={errors.password} hasLogin={form.account && form.account !== 'none'} />
           </form>
+        )}
+      </Modal>
+
+      <Modal open={!!importResult} title="Upload Summary" onClose={() => setImportResult(null)} footer={<button type="button" className="btn btn-primary" onClick={() => setImportResult(null)}>Done</button>}>
+        {importResult && (
+          <>
+            <Alert type={importResult.added ? 'success' : 'warning'}>
+              <strong>{importResult.file}</strong>: {importResult.added} of {importResult.total} rows imported.
+            </Alert>
+            {importResult.skipped.length > 0 && (
+              <>
+                <p className="muted">Skipped rows:</p>
+                <div className="table-wrap small-table">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Faculty ID</th>
+                        <th>Name</th>
+                        <th>Reason</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {importResult.skipped.map((s, i) => (
+                        <tr key={i}>
+                          <td>{s.facultyId || '—'}</td>
+                          <td>{s.name || '—'}</td>
+                          <td className="text-red">{s.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+            <p className="table-note">
+              Expected columns: Faculty Name, Faculty ID, Department, Email, Assigned Class, Assigned Section and Password (optional – fill it in to create the faculty login; they must change the password after the first login). Use the Template button for a ready-made file.
+            </p>
+          </>
         )}
       </Modal>
 

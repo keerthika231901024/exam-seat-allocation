@@ -77,6 +77,53 @@ router.post('/faculty', admin, async (req, res) => {
   reply(req, res, {}, 201);
 });
 
+router.post('/faculty/import', admin, async (req, res) => {
+  const { rows } = parse(z.object({ rows: z.array(z.record(z.string(), z.unknown())).min(1, 'The file contains no rows.').max(2000, 'At most 2,000 rows can be imported at once.') }), req.body);
+  const skipped = [];
+  let added = 0;
+  // Optional "Password" column: hash in parallel before the transaction.
+  const hashes = await Promise.all(
+    rows.map(async (raw) => {
+      const pw = raw.password == null ? '' : String(raw.password);
+      if (!pw) return { hash: null };
+      const ok = passwordSchema.safeParse(pw);
+      return ok.success ? { hash: await hashPassword(pw) } : { error: ok.error.issues[0].message };
+    }),
+  );
+  tx(() => {
+    const seenId = new Set();
+    const seenEmail = new Set();
+    const now = nowIso();
+    const ins = db().prepare(
+      `INSERT INTO faculty (id, name, faculty_code, department, email, assigned_class, assigned_section, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    rows.forEach((raw, i) => {
+      const r = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v == null ? '' : String(v)]));
+      const label = { facultyId: r.facultyId || '', name: r.name || '' };
+      const ok = facultySchema.safeParse(r);
+      if (!ok.success) return skipped.push({ ...label, reason: ok.error.issues[0].message });
+      const f = ok.data;
+      if (hashes[i].error) return skipped.push({ ...label, reason: `Password: ${hashes[i].error}` });
+      if (seenId.has(f.facultyId) || db().prepare('SELECT 1 FROM faculty WHERE faculty_code = ?').get(f.facultyId)) return skipped.push({ ...label, reason: 'Duplicate faculty ID' });
+      if (seenEmail.has(f.email)) return skipped.push({ ...label, reason: 'Duplicate email address' });
+      try {
+        assertEmailFree(f.email);
+      } catch {
+        return skipped.push({ ...label, reason: 'Email already in use' });
+      }
+      seenId.add(f.facultyId);
+      seenEmail.add(f.email);
+      const id = newId('fac');
+      ins.run(id, f.name, f.facultyId, f.department, f.email, f.assignedClass, f.assignedSection, now, now);
+      syncRecordLogin({ role: 'faculty', recordId: id, email: f.email, name: f.name, passwordHash: hashes[i].hash });
+      added += 1;
+    });
+  });
+  if (added) logActivity(req.user, 'Faculty Imported', `${added} faculty records uploaded`);
+  reply(req, res, { added, skipped: skipped.slice(0, 500) });
+});
+
 router.put('/faculty/:id', admin, async (req, res) => {
   const f = parse(facultySchema, req.body);
   const passwordHash = await loginPasswordHash(req.body);

@@ -264,6 +264,29 @@ test('staff cannot use admin functions', async () => {
   assert.equal((await staff.put(`/api/faculty/${facultyId}`, { password: 'Hijack#2026' })).status, 403, 'staff cannot set staff passwords');
   assert.equal((await staff.get('/api/admin/backup')).status, 403);
   assert.equal((await staff.put('/api/settings', { autoPublish: true })).status, 403);
+  assert.equal((await staff.post('/api/faculty/import', { rows: [{}] })).status, 403);
+});
+
+test('admin uploads faculty from a file; rows with logins can sign in', async () => {
+  const r = await admin.post('/api/faculty/import', {
+    rows: [
+      { name: 'Up One', facultyId: 'up001', department: 'CS', email: 'up1@college.test', assignedClass: 'BCA', assignedSection: 'a', password: 'Upload#2026' },
+      { name: 'Up Two', facultyId: 'UP002', department: 'CS', email: 'up2@college.test' },
+      { name: 'Dup ID', facultyId: 'UP001', department: 'CS', email: 'up3@college.test' },
+      { name: 'Dup Mail', facultyId: 'UP004', department: 'CS', email: STAFF.email },
+      { name: 'Bad Pw', facultyId: 'UP005', department: 'CS', email: 'up5@college.test', password: 'short' },
+      { name: 'No Mail', facultyId: 'UP006', department: 'CS', email: '' },
+    ],
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.added, 2);
+  assert.deepEqual(r.body.skipped.map((s) => s.facultyId), ['UP001', 'UP004', 'UP005', 'UP006']);
+  const one = r.body.data.faculty.find((f) => f.facultyId === 'UP001');
+  assert.equal(one.assignedSection, 'A');
+  const b = new Browser();
+  const login = await b.post('/api/auth/login', { role: 'faculty', email: 'up1@college.test', password: 'Upload#2026' });
+  assert.equal(login.status, 200);
+  for (const f of r.body.data.faculty.filter((x) => /^UP00[12]$/.test(x.facultyId))) await admin.del(`/api/faculty/${f.id}`);
 });
 
 let ids = {};

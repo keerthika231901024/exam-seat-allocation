@@ -232,6 +232,46 @@ export async function parseStudentFile(file) {
   });
 }
 
+const FACULTY_HEADER_MAP = {
+  name: ['name', 'faculty name', 'facultyname', 'staff name', 'full name'],
+  facultyId: ['faculty id', 'facultyid', 'faculty code', 'staff id', 'employee id', 'emp id', 'id', 'faculty_id'],
+  department: ['department', 'dept'],
+  email: ['email', 'email address', 'email id', 'e-mail', 'mail', 'gmail'],
+  assignedClass: ['assigned class', 'class', 'class name', 'assigned_class'],
+  assignedSection: ['assigned section', 'section', 'sec', 'assigned_section'],
+  password: ['password', 'login password', 'temporary password', 'temp password', 'initial password'],
+};
+
+/** Parse an uploaded .xlsx / .xls / .csv file into faculty rows. */
+export async function parseFacultyFile(file) {
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const json = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false });
+  return json.map((row) => {
+    const out = {};
+    const keys = Object.keys(row);
+    Object.entries(FACULTY_HEADER_MAP).forEach(([field, aliases]) => {
+      const k = keys.find((h) => aliases.includes(h.trim().toLowerCase()));
+      out[field] = k ? String(row[k]).trim() : '';
+    });
+    return out;
+  });
+}
+
+export function downloadFacultyTemplate() {
+  exportExcel({
+    filename: 'faculty_upload_template.xlsx',
+    sheets: [
+      {
+        name: 'Faculty',
+        columns: ['Faculty Name', 'Faculty ID', 'Department', 'Email', 'Assigned Class', 'Assigned Section', 'Password'],
+        rows: [],
+      },
+    ],
+  });
+}
+
 export function downloadStudentTemplate() {
   exportExcel({
     filename: 'student_upload_template.xlsx',
